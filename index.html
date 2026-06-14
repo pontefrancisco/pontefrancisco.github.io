@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Francisco Ponte</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opt@0,400;0,500;0,600;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#FBFBF9;
+    --text:#23231F;
+    --muted:#76746C;
+    --accent:#3A5A78;
+    --rule:#E5E4DD;
+    --code-bg:#F3F2EC;
+    --code-border:#E1E0D7;
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0;
+    background:var(--bg);
+    color:var(--text);
+    font-family:"Newsreader",Georgia,serif;
+    font-size:19px;
+    line-height:1.65;
+    font-weight:400;
+  }
+  .page{max-width:680px;margin:0 auto;padding:72px 24px 96px}
+  a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(58,90,120,.3)}
+  a:hover{border-bottom-color:var(--accent)}
+
+  header{margin-bottom:8px}
+  h1{font-size:1.85rem;font-weight:600;letter-spacing:-.01em;margin:0 0 4px}
+  .role{color:var(--muted);font-size:1.05rem;margin:0 0 14px}
+  .contact{font-family:"IBM Plex Mono",monospace;font-size:.78rem;color:var(--muted)}
+  .contact a{color:var(--muted);border-bottom-color:var(--rule)}
+  .contact a:hover{color:var(--accent)}
+
+  .intro{margin:26px 0 8px;color:#3c3b35}
+
+  section{margin-top:8px}
+  h2{font-size:1.28rem;font-weight:600;letter-spacing:-.01em;margin:0 0 2px}
+  .kicker{font-family:"IBM Plex Mono",monospace;font-size:.7rem;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin:0 0 12px}
+  p{margin:0 0 16px}
+  ul{margin:0 0 16px;padding-left:1.1em}
+  li{margin-bottom:7px}
+
+  hr{border:0;border-top:1px solid var(--rule);margin:52px 0}
+
+  figure{margin:26px 0}
+  figure .frame{overflow-x:auto}
+  figure svg{display:block;width:100%;height:auto;min-width:520px}
+  figcaption{font-family:"IBM Plex Mono",monospace;font-size:.7rem;color:var(--muted);margin-top:8px}
+
+  .code{margin:22px 0}
+  .code .name{font-family:"IBM Plex Mono",monospace;font-size:.72rem;color:var(--muted);margin-bottom:6px}
+  .code pre{margin:0;background:var(--code-bg);border:1px solid var(--code-border);border-radius:6px;padding:14px 16px;overflow-x:auto;font-family:"IBM Plex Mono",monospace;font-size:.76rem;line-height:1.6;color:#34332c}
+  .code .cm{color:var(--muted)}
+
+  .aside{border-left:2px solid var(--rule);padding-left:16px;color:var(--muted);font-style:italic}
+
+  footer{margin-top:64px;font-family:"IBM Plex Mono",monospace;font-size:.74rem;color:var(--muted)}
+  footer a{color:var(--muted);border-bottom-color:var(--rule)}
+
+  @media(max-width:560px){
+    body{font-size:18px}
+    .page{padding:48px 20px 72px}
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header>
+    <h1>Francisco Ponte</h1>
+    <p class="role">Systems &amp; network engineer — cloud, virtualization, networking</p>
+    <p class="contact"><a href="mailto:pontefrancisco@outlook.com">pontefrancisco@outlook.com</a> · <a href="https://github.com/your-handle">github</a> · <a href="https://www.linkedin.com/in/your-handle">linkedin</a></p>
+  </header>
+
+  <p class="intro">I'm a systems and network engineer, passionate about cloud, virtualization, and networking. Below are a few projects, each with the reasoning behind it and the parts I'd do differently.</p>
+
+  <hr>
+
+  <section>
+    <p class="kicker">Homelab</p>
+    <h2>High Availability DNS and DHCP</h2>
+
+    <p>My homelab ran DNS and DHCP off a single LXC, which is fine right up until that container needs patching or fails, at which point nothing on the network resolves or picks up an address. I wanted to fix it properly, and to get hands-on with a design I'd only really read about: a hidden-primary DNS topology with failover DHCP.</p>
+
+    <p>It runs across a few LXCs on a Proxmox node. BIND9 acts as a <em>hidden primary</em>: it holds the authoritative zone data but never answers client queries, it only ships the zones, over TSIG-authenticated transfers, to two secondaries. Clients only ever talk to the secondaries, so the authoritative source is never directly exposed and managing the zones is decoupled from the service everything depends on. DHCP runs on two Kea servers in hot-standby; they share lease state through the HA hook library, and the standby takes over on its own if the primary stops answering. Kea registers its leases back into DNS over authenticated updates, so devices become resolvable without having to write a zone file. Parts of the setup are provisioned with Ansible, so a node rebuilds from git in a couple of minutes.</p>
+
+    <p>I went with a hidden primary over a plain primary/secondary pair for the smaller attack surface, and chose Kea's hot-standby over its load-balancing mode because, for something as load-bearing as DHCP, it's the best choice. </p>
+
+    <figure>
+      <div class="frame">
+      <svg viewBox="0 0 900 420" xmlns="http://www.w3.org/2000/svg" font-family="IBM Plex Mono, monospace" font-size="12">
+        <text x="220" y="30" text-anchor="middle" fill="#76746C" font-size="10.5" letter-spacing="2">DNS · BIND9</text>
+        <text x="690" y="30" text-anchor="middle" fill="#76746C" font-size="10.5" letter-spacing="2">DHCP · KEA</text>
+        <line x1="455" y1="50" x2="455" y2="380" stroke="#E5E4DD"/>
+
+        <rect x="145" y="52" width="150" height="52" rx="6" fill="#fff" stroke="#3A5A78" stroke-width="1.4"/>
+        <text x="220" y="74" text-anchor="middle" fill="#23231F">hidden primary</text>
+        <text x="220" y="92" text-anchor="middle" fill="#76746C" font-size="10">not client-facing</text>
+
+        <rect x="55" y="176" width="150" height="52" rx="6" fill="#fff" stroke="#D4D4CE"/>
+        <text x="130" y="198" text-anchor="middle" fill="#23231F">secondary A</text>
+        <text x="130" y="216" text-anchor="middle" fill="#76746C" font-size="10">10.10.0.2</text>
+        <rect x="235" y="176" width="150" height="52" rx="6" fill="#fff" stroke="#D4D4CE"/>
+        <text x="310" y="198" text-anchor="middle" fill="#23231F">secondary B</text>
+        <text x="310" y="216" text-anchor="middle" fill="#76746C" font-size="10">10.10.0.3</text>
+
+        <g stroke="#9A9A90" stroke-width="1.3" fill="none">
+          <path d="M195 104 L145 174" marker-end="url(#a)"/>
+          <path d="M245 104 L300 174" marker-end="url(#a)"/>
+        </g>
+        <text x="150" y="148" fill="#76746C" font-size="10">AXFR · TSIG</text>
+
+        <rect x="145" y="318" width="150" height="44" rx="6" fill="#F3F2EC" stroke="#D4D4CE"/>
+        <text x="220" y="345" text-anchor="middle" fill="#23231F">clients</text>
+        <g stroke="#9A9A90" stroke-width="1.3" fill="none">
+          <path d="M165 318 L130 230" marker-end="url(#a)"/>
+          <path d="M275 318 L310 230" marker-end="url(#a)"/>
+        </g>
+        <text x="298" y="288" fill="#76746C" font-size="10">queries</text>
+
+        <rect x="535" y="176" width="150" height="52" rx="6" fill="#fff" stroke="#3A5A78" stroke-width="1.4"/>
+        <text x="610" y="198" text-anchor="middle" fill="#23231F">kea-primary</text>
+        <text x="610" y="216" text-anchor="middle" fill="#76746C" font-size="10">active</text>
+        <rect x="725" y="176" width="150" height="52" rx="6" fill="#fff" stroke="#D4D4CE"/>
+        <text x="800" y="198" text-anchor="middle" fill="#23231F">kea-standby</text>
+        <text x="800" y="216" text-anchor="middle" fill="#76746C" font-size="10">hot-standby</text>
+        <g stroke="#9A9A90" stroke-width="1.3" fill="none">
+          <path d="M685 202 H723" marker-start="url(#as)" marker-end="url(#a)"/>
+        </g>
+        <text x="704" y="168" text-anchor="middle" fill="#76746C" font-size="10">HA sync</text>
+
+        <path d="M535 200 C 440 184, 380 124, 300 102" stroke="#C0C0B8" stroke-width="1.2" stroke-dasharray="4 4" fill="none" marker-end="url(#a)"/>
+        <text x="392" y="150" fill="#76746C" font-size="10">DDNS · TSIG</text>
+
+        <defs>
+          <marker id="a" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="#9A9A90"/></marker>
+          <marker id="as" markerWidth="8" markerHeight="8" refX="2" refY="3" orient="auto"><path d="M6,0 L0,3 L6,6 Z" fill="#9A9A90"/></marker>
+        </defs>
+      </svg>
+      </div>
+      <figcaption>DNS hidden primary feeding two secondaries; Kea DHCP in hot-standby, with a DDNS link back into DNS.</figcaption>
+    </figure>
+
+    <div class="code">
+      <div class="name">named.conf.local — secondary</div>
+<pre><span class="cm"># zone transfers authenticated with TSIG</span>
+key "transfer-key" {
+  algorithm hmac-sha256;
+  secret "&lt;base64 from tsig-keygen&gt;";
+};
+
+zone "lab.home" {
+  type secondary;
+  primaries { 10.10.0.1 key "transfer-key"; };
+  file "db.lab.home.bak";
+};</pre>
+    </div>
+
+    <div class="code">
+      <div class="name">kea-dhcp4.conf — HA hot-standby</div>
+<pre>"high-availability": [{
+  "this-server-name": "kea-primary",
+  "mode": "hot-standby",
+  "heartbeat-delay": 10000,
+  "peers": [
+    { "name": "kea-primary",
+      "url": "http://10.10.0.10:8000/", "role": "primary" },
+    { "name": "kea-standby",
+      "url": "http://10.10.0.11:8000/", "role": "standby" }
+  ]
+}]</pre>
+    </div>
+
+    <p>I tested it the only way that makes sense: by killing nodes. Pulling the hidden primary left DNS resolution working; stopping the active Kea server saw the standby pick up leases in a second or two with nothing lost.</p>
+
+    <p>If I were doing it again, I'd put monitoring on the dynamic-update path from day one. The DNS and DHCP daemons being "up" tells you nothing about whether DDNS is actually working.</p>
+  </section>
+
+  <hr>
+
+  <section>
+    <p class="kicker">Homelab</p>
+    <h2>Monitoring and alerting</h2>
+
+    <p>I had a dozen self-hosted services running across the homelab and kept finding out things had broken only by when I tried to use them. So I built a small stack to tell me first.</p>
+
+    <p>Prometheus scrapes Node Exporter on the Proxmox host and the VMs for system metrics, and a Blackbox Exporter probes the services themselves over HTTP and ICMP, so I know an endpoint is actually answering rather than just that its host is alive. Grafana sits on top for the dashboards.</p>
+
+    <figure>
+      <div class="frame">
+      <svg viewBox="0 0 900 220" xmlns="http://www.w3.org/2000/svg" font-family="IBM Plex Mono, monospace" font-size="11.5">
+        <rect x="40" y="45" width="150" height="40" rx="6" fill="#F3F2EC" stroke="#D4D4CE"/><text x="115" y="69" text-anchor="middle" fill="#23231F">hosts / VMs</text>
+        <rect x="40" y="125" width="150" height="40" rx="6" fill="#F3F2EC" stroke="#D4D4CE"/><text x="115" y="149" text-anchor="middle" fill="#23231F">services / URLs</text>
+
+        <rect x="265" y="45" width="160" height="40" rx="6" fill="#fff" stroke="#D4D4CE"/><text x="345" y="69" text-anchor="middle" fill="#23231F">Node Exporter</text>
+        <rect x="265" y="125" width="160" height="40" rx="6" fill="#fff" stroke="#D4D4CE"/><text x="345" y="149" text-anchor="middle" fill="#23231F">Blackbox Exporter</text>
+
+        <rect x="505" y="83" width="150" height="44" rx="6" fill="#fff" stroke="#3A5A78" stroke-width="1.4"/><text x="580" y="110" text-anchor="middle" fill="#23231F">Prometheus</text>
+
+        <rect x="725" y="83" width="150" height="44" rx="6" fill="#fff" stroke="#D4D4CE"/><text x="800" y="110" text-anchor="middle" fill="#23231F">Grafana</text>
+
+        <g stroke="#9A9A90" stroke-width="1.3" fill="none">
+          <path d="M190 65 H263" marker-end="url(#m)"/>
+          <path d="M190 145 H263" marker-end="url(#m)"/>
+          <path d="M425 65 C 465 65, 465 100, 503 100" marker-end="url(#m)"/>
+          <path d="M425 145 C 465 145, 465 110, 503 110" marker-end="url(#m)"/>
+          <path d="M655 105 H723" marker-end="url(#m)"/>
+        </g>
+        <defs><marker id="m" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="#9A9A90"/></marker></defs>
+      </svg>
+      </div>
+      <figcaption>Exporters feed Prometheus; Grafana draws the dashboards.</figcaption>
+    </figure>
+
+    <div class="code">
+      <div class="name">prometheus.yml — Blackbox probe</div>
+<pre><span class="cm"># probe services through the blackbox exporter</span>
+- job_name: 'blackbox-http'
+  metrics_path: /probe
+  params:
+    module: [http_2xx]
+  static_configs:
+    - targets: ['https://ha.lab.home', 'https://npm.lab.home']
+  relabel_configs:
+    - source_labels: [__address__]
+      target_label: __param_target
+    - source_labels: [__param_target]
+      target_label: instance
+    - target_label: __address__
+      replacement: blackbox-exporter:9115</pre>
+    </div>
+
+    <p>It's caught a disk quietly filling up and a container that had stopped restarting, both before I'd have noticed on my own.</p>
+  </section>
+
+  <hr>
+
+  <section>
+    <p class="kicker">Volunteer · emergency service</p>
+    <h2>Assessing a fire department's infrastructure</h2>
+
+    <p>For a few months I was the volunteer systems and network admin for a local fire department, and I ran a full assessment of the infrastructure that keeps it running. The framing was different from a normal IT review: for an emergency service, availability is a must, if dispatch and comms go down, that's a life-safety problem. So the whole assessment was built around one question: what takes a service offline, and how big is the impact?</p>
+
+    <p>The work started with an inventory, because you can't protect or make resilient what you haven't mapped. From there: a network discovery to see the real topology and what could reach what; a review of the Windows Server state, Active Directory, the SMB file shares, patches, service accounts, and whether backups actually restored; a look at external exposure and the firewall rules; and a search for single points of failure. Every finding was rated by impact and likelihood and written up in a security assessment report with a prioritised remediation plan, weighted heavily toward anything that could interrupt operations.</p>
+
+    <p>The picture was typical of a small organisation with no permanent IT staff, and it's worth describing, because it's what a lot of critical-but-underfunded services actually look like. This is the point where we need to stop, beyond this info, for a live emergency service, the specifics of its setup aren't something that should be public.</p>
+
+    <figure>
+      <div class="frame">
+      <svg viewBox="0 0 900 340" xmlns="http://www.w3.org/2000/svg" font-family="IBM Plex Mono, monospace" font-size="11.5">
+        <rect x="230" y="36" width="150" height="38" rx="6" fill="#F3F2EC" stroke="#D4D4CE"/><text x="305" y="60" text-anchor="middle" fill="#23231F">ISP A</text>
+        <rect x="520" y="36" width="150" height="38" rx="6" fill="#F3F2EC" stroke="#D4D4CE"/><text x="595" y="60" text-anchor="middle" fill="#23231F">ISP B</text>
+
+        <rect x="325" y="110" width="250" height="46" rx="6" fill="#fff" stroke="#3A5A78" stroke-width="1.4"/><text x="450" y="138" text-anchor="middle" fill="#23231F">firewall · WAN failover</text>
+
+        <rect x="375" y="192" width="150" height="40" rx="6" fill="#F3F2EC" stroke="#D4D4CE"/><text x="450" y="216" text-anchor="middle" fill="#23231F">core switch</text>
+
+        <rect x="30" y="272" width="200" height="52" rx="6" fill="#fff" stroke="#D4D4CE"/><text x="130" y="303" text-anchor="middle" fill="#23231F">operations / dispatch</text>
+        <rect x="243" y="272" width="200" height="52" rx="6" fill="#fff" stroke="#3A5A78" stroke-width="1.4"/><text x="343" y="303" text-anchor="middle" fill="#23231F">servers · AD + files</text>
+        <rect x="456" y="272" width="200" height="52" rx="6" fill="#fff" stroke="#D4D4CE"/><text x="556" y="303" text-anchor="middle" fill="#23231F">staff workstations</text>
+        <rect x="669" y="272" width="200" height="52" rx="6" fill="#fff" stroke="#C0C0B8" stroke-dasharray="4 4"/><text x="769" y="303" text-anchor="middle" fill="#23231F">guest (isolated)</text>
+
+        <g stroke="#9A9A90" stroke-width="1.3" fill="none">
+          <path d="M305 74 L420 108" marker-end="url(#f)"/>
+          <path d="M595 74 L480 108" marker-end="url(#f)"/>
+          <path d="M450 156 V190" marker-end="url(#f)"/>
+          <path d="M430 232 L150 270" marker-end="url(#f)"/>
+          <path d="M445 232 L343 270" marker-end="url(#f)"/>
+          <path d="M455 232 L556 270" marker-end="url(#f)"/>
+          <path d="M470 232 L769 270" marker-end="url(#f)"/>
+        </g>
+        <defs><marker id="f" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="#9A9A90"/></marker></defs>
+      </svg>
+      </div>
+      <figcaption>Target architecture (Fictional): redundant uplinks behind a firewall, with the flat network becoming segmented into isolated zones.</figcaption>
+    </figure>
+
+    <p>The remediation that followed was sequenced by what matters most to a service that can't fail: keep it running first, then limit how far any single fault or compromise can spread, and only then the slower work of tightening identity, applied in the order that installed the most resilience for the least disruption. </p>
+
+    <p>The hard part of the work wasn't technical, it was doing it on a live 24/7 service with no budget and no maintenance window, so every change had to be planned around the station never losing dispatch for a second. If I did it again I'd put lightweight monitoring in from the start, and document everything with runbooks.</p>
+  </section>
+
+  <footer>
+    Francisco Ponte · <a href="mailto:pontefrancisco@outlook.com">pontefrancisco@outlook.com</a>
+  </footer>
+
+</div>
+</body>
+</html>
